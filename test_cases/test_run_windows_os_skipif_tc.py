@@ -1,7 +1,7 @@
 import sys
 
 import pytest
-from fixtures.browser_setup import driver
+import conftest
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Not supported on Windows platform")
 def test_mac_specific_feature():
