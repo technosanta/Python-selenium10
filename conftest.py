@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 from selenium import webdriver
-from pytest_html import extras
+from pytest_html import extras as html_extras
 
 
 SCREENSHOT_DIR = os.path.join(os.getcwd(), "reports", "screenshots")
@@ -34,10 +34,10 @@ def pytest_runtest_makereport(item, call):
                 with open(screenshot_path, "rb") as screenshot:
                     encoded_image = base64.b64encode(screenshot.read()).decode("utf-8")
                 report.extras = getattr(report, "extras", []) + [
-                    extras.image(encoded_image, name="Failure Screenshot")
+                    html_extras.image(encoded_image, name="Failure Screenshot")
                 ]
             except Exception as error:
-                report.extras = getattr(report, "extras", []) + [extras.text(
+                report.extras = getattr(report, "extras", []) + [html_extras.text(
                     f"Screenshot could not be captured: {error}", name="Screenshot error"
                 )]
 
@@ -57,3 +57,20 @@ def driver(request):
         raise pytest.UsageError(f"Unsupported browser: {browser_name}")
     yield browser
     browser.quit()
+
+
+@pytest.fixture
+def attach_screenshot(driver, extras):
+    """Save a screenshot and attach it to the pytest-html report."""
+    def _attach(name):
+        os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        safe_name = "".join(character if character.isalnum() or character in "-_" else "_" for character in name)
+        screenshot_path = os.path.join(SCREENSHOT_DIR, f"{safe_name}_{timestamp}.png")
+
+        driver.save_screenshot(screenshot_path)
+        with open(screenshot_path, "rb") as screenshot:
+            encoded_image = base64.b64encode(screenshot.read()).decode("utf-8")
+        extras.append(html_extras.image(encoded_image, name=name))
+
+    return _attach
