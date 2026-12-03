@@ -3,3 +3,7 @@ pytest
 pandas
 pytest-html
 webdriver-manager
+pytest-xdist
+pytest-ordering
+
+
