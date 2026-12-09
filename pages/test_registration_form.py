@@ -1,32 +1,90 @@
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import Select
+
+from pages.basepage import BasePage
 
 
-class RegistrationForm:
+class RegistrationForm(BasePage):
     def __init__(self, driver):
-        self.driver = driver
-        self.first_name_field = self.driver.find_element(By.CSS_SELECTOR, "input[name='name']")
-        self.gender_checkbox = self.driver.find_element(By.CSS_SELECTOR, "input[id='gender']")
-        self.email_field = self.driver.find_element(By.CSS_SELECTOR, "input[name='email']")
-        self.phone_field = self.driver.find_element(By.CSS_SELECTOR, "input[name='mobile']")
+        super().__init__(driver)
+        self.first_name_field = (By.ID, "name")
+        self.email_field = (By.ID, "email")
+        self.mobile_field = (By.ID, "mobile")
+        self.dob_field = (By.ID, "dob")
+        self.subjects_field = (By.ID, "subjects")
+        self.picture_field = (By.ID, "picture")
+        self.address_field = (By.CSS_SELECTOR, "textarea[name='picture']")
+        self.state_field = (By.ID, "state")
+        self.city_field = (By.ID, "city")
+        self.login_button = (By.CSS_SELECTOR, "input[type='submit'][value='Login']")
 
-    def fill_form(self, first_name, email, phone):
-        self.first_name_field.send_keys(first_name)
-        self.gender_checkbox.click()
-        self.email_field.send_keys(email)
-        self.phone_field.send_keys(phone)
+    def _enter_text(self, locator, value):
+        if value is not None:
+            element = self.find(locator)
+            element.clear()
+            element.send_keys(str(value))
+
+    def _select_option(self, locator, value):
+        if value:
+            Select(self.find(locator)).select_by_visible_text(str(value))
+
+    def _select_radio(self, field_name, option):
+        if option:
+            locator = (
+                By.XPATH,
+                f"//label[normalize-space()='{option}']/preceding-sibling::input[@type='radio']"
+                if field_name == "Gender"
+                else f"//label[normalize-space()='{option}']/preceding-sibling::input[@type='radio']",
+            )
+            self.click(locator)
+
+    def _select_hobbies(self, hobbies):
+        if not hobbies:
+            return
+        for hobby in [item.strip() for item in str(hobbies).split(",")]:
+            if hobby:
+                locator = (
+                    By.XPATH,
+                    f"//label[normalize-space()='{hobby}']/preceding-sibling::input[@type='checkbox']",
+                )
+                self.click(locator)
+
+    def fill_form(self, first_name, email, phone, gender=None, dob=None,
+                  subjects=None, hobbies=None, picture=None, address=None,
+                  state=None, city=None):
+        self._enter_text(self.first_name_field, first_name)
+        self._enter_text(self.email_field, email)
+
+        if gender:
+            gender_locator = (
+                By.XPATH,
+                f"//label[normalize-space()='{gender}']/preceding-sibling::input[@type='radio']",
+            )
+            self.click(gender_locator)
+
+        self._enter_text(self.mobile_field, phone)
+        self._enter_text(self.dob_field, dob)
+        self._enter_text(self.subjects_field, subjects)
+        self._select_hobbies(hobbies)
+
+        if picture:
+            self.find(self.picture_field).send_keys(str(picture))
+
+        self._enter_text(self.address_field, address)
+        self._select_option(self.state_field, state)
+        self._select_option(self.city_field, city)
+
+    def click_login(self):
+        self.click(self.login_button)
 
     def validate_first_name(self, expected_first_name):
-        actual_first_name = self.first_name_field.get_attribute("value")
-        assert actual_first_name == expected_first_name, f"Expected first name: {expected_first_name}, but got: {actual_first_name}"
-
-    def validate_gender(self, expected_gender):
-        actual_gender = self.gender_checkbox.get_attribute("checked")
-        assert actual_gender == expected_gender, f"Expected gender: {expected_gender}, but got: {actual_gender}"
+        actual = self.find(self.first_name_field).get_attribute("value")
+        assert actual == expected_first_name
 
     def validate_email(self, expected_email):
-        actual_email = self.email_field.get_attribute("value")
-        assert actual_email == expected_email, f"Expected email: {expected_email}, but got: {actual_email}"
+        actual = self.find(self.email_field).get_attribute("value")
+        assert actual == expected_email
 
     def validate_phone(self, expected_phone):
-        actual_phone = self.phone_field.get_attribute("value")
-        assert actual_phone == expected_phone, f"Expected phone: {expected_phone}, but got: {actual_phone}"
+        actual = self.find(self.mobile_field).get_attribute("value")
+        assert str(actual) == str(expected_phone)
