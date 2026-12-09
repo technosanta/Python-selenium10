@@ -8,6 +8,7 @@ from pytest_html import extras as html_extras
 
 
 SCREENSHOT_DIR = os.path.join(os.getcwd(), "reports", "screenshots")
+TARGET_URL = "https://www.tutorialspoint.com/selenium/practice/selenium_automation_practice.php"
 
 
 def pytest_html_report_title(report):
@@ -55,6 +56,11 @@ def driver(request):
         browser = webdriver.Firefox()
     else:
         raise pytest.UsageError(f"Unsupported browser: {browser_name}")
+
+    browser.implicitly_wait(10)
+    browser.maximize_window()
+    browser.get(TARGET_URL)
+
     yield browser
     browser.quit()
 
@@ -74,3 +80,4 @@ def attach_screenshot(driver, extras):
         extras.append(html_extras.image(encoded_image, name=name))
 
     return _attach
+
