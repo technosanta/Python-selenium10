@@ -1,6 +1,38 @@
 # Python-selenium10
 Automation tetscases
 
+## MySQL database connection
+
+See [DATABASE_CONNECTION_GUIDE.md](DATABASE_CONNECTION_GUIDE.md) for step-by-step
+setup, configuration, script usage, pytest integration, and troubleshooting.
+
+Install the project dependencies, including the MySQL connector:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+The helper defaults to a local MySQL server at `localhost:3306` with username
+`root` and password `root`. Pass a database name to select it. You can also
+override settings with `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`,
+`MYSQL_PASSWORD`, and `MYSQL_DATABASE` environment variables. Change the local
+default password to match your MySQL installation; do not use development
+credentials in production.
+
+Example for a Python script or pytest test:
+
+```python
+from util import DatabaseConnection
+
+with DatabaseConnection(database="your_database") as db:
+	rows = db.fetch_all("SELECT id, name FROM users WHERE active = %s", (1,))
+	print(rows)
+```
+
+Use `db.execute(sql, params)` for insert/update/delete statements; it commits
+successful writes and returns the affected row count. The helper rolls back a
+failed statement and closes its connection when leaving the `with` block.
+
 ## Install dependencies and generate an HTML report
 
 From the project directory, install the dependencies:
@@ -16,6 +48,50 @@ python -m pytest --html=report.html --self-contained-html
 ```
 
 Open `report.html` in a browser to view the results.
+
+## Extent-style HTML test report
+
+ExtentReports does not provide an official package for Python. This framework uses `pytest-html-reporter`, which provides a dashboard-style HTML report with pass/fail/skip charts, logs, test details, and screenshots.
+
+Install dependencies and run the suite:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m pytest --browser chrome
+```
+
+The report is generated at:
+
+```text
+reports/Extent_Report.html
+```
+
+For a custom report name:
+
+```powershell
+python -m pytest --browser chrome --html-report=reports/Custom_Report.html
+```
+
+Use `--browser firefox` or `--browser edge` when the corresponding browser driver is available.
+
+## Allure report
+
+The framework collects Allure results automatically in `reports/allure-results`.
+
+Run the tests:
+
+```powershell
+python -m pytest --browser chrome
+```
+
+Generate and open the Allure HTML report with the Allure command-line tool:
+
+```powershell
+allure generate reports/allure-results -o reports/allure-report --clean
+allure open reports/allure-report
+```
+
+Failure screenshots and screenshots attached through `attach_screenshot(...)` are included automatically in Allure results.
 
 How to push code into repo
 prequisites:
@@ -63,5 +139,3 @@ Next Options
 	select assignee for review
 	If reviewer has provided comment resolve from local system and pushed code branch.
         successfully cloned the project.
-
-
