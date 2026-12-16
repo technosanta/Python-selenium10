@@ -1,46 +1,49 @@
-import os
-import base64
+﻿import base64
 from datetime import datetime
+from pathlib import Path
 
 import pytest
+import allure
 from selenium import webdriver
 from pytest_html import extras as html_extras
 
 
-SCREENSHOT_DIR = os.path.join(os.getcwd(), "reports", "screenshots")
+PROJECT_ROOT = Path(__file__).resolve().parent
+SCREENSHOT_DIR = PROJECT_ROOT / "reports" / "screenshots"
 TARGET_URL = "https://www.tutorialspoint.com/selenium/practice/selenium_automation_practice.php"
-
-
-def pytest_html_report_title(report):
-    report.title = "Selenium Automation Test Suite Execution Report"
 
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
-    report.description = str(item.function.__doc__) if hasattr(item, "function") else ""
+    function = getattr(item, "function", None)
+    report.description = str(function.__doc__).strip() if function and function.__doc__ else ""
 
-    # Attach screenshots only for failed test cases.
+    # Attach screenshots for failed setup, call, or teardown phases.
     if report.failed:
-        driver = item.funcargs.get("driver")
+        driver = getattr(item, "funcargs", {}).get("driver")
         if driver:
-            os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+            SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
             safe_name = "_".join(item.nodeid.replace("::", "_").replace("/", "_").split())
-            screenshot_path = os.path.join(SCREENSHOT_DIR, f"{safe_name}_{timestamp}.png")
+            screenshot_path = SCREENSHOT_DIR / f"{safe_name}_{timestamp}.png"
 
             try:
-                driver.save_screenshot(screenshot_path)
-                with open(screenshot_path, "rb") as screenshot:
-                    encoded_image = base64.b64encode(screenshot.read()).decode("utf-8")
+                driver.save_screenshot(str(screenshot_path))
+                screenshot_bytes = screenshot_path.read_bytes()
+                allure.attach(screenshot_bytes, name="Failure Screenshot", attachment_type=allure.attachment_type.PNG)
+                encoded_image = base64.b64encode(screenshot_bytes).decode("utf-8")
                 report.extras = getattr(report, "extras", []) + [
                     html_extras.image(encoded_image, name="Failure Screenshot")
                 ]
             except Exception as error:
-                report.extras = getattr(report, "extras", []) + [html_extras.text(
-                    f"Screenshot could not be captured: {error}", name="Screenshot error"
-                )]
+                report.extras = getattr(report, "extras", []) + [
+                    html_extras.text(
+                        f"Screenshot could not be captured: {error}",
+                        name="Screenshot Error",
+                    )
+                ]
 
 
 def pytest_addoption(parser):
@@ -49,11 +52,14 @@ def pytest_addoption(parser):
 
 @pytest.fixture
 def driver(request):
-    browser_name = request.config.getoption("--browser")
+    browser_name = request.config.getoption("--browser").lower()
+
     if browser_name == "chrome":
         browser = webdriver.Chrome()
     elif browser_name == "firefox":
         browser = webdriver.Firefox()
+    elif browser_name == "edge":
+        browser = webdriver.Edge()
     else:
         raise pytest.UsageError(f"Unsupported browser: {browser_name}")
 
@@ -67,17 +73,20 @@ def driver(request):
 
 @pytest.fixture
 def attach_screenshot(driver, extras):
-    """Save a screenshot and attach it to the pytest-html report."""
+    """Save a screenshot and attach it to the pytest HTML report."""
+
     def _attach(name):
-        os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+        SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         safe_name = "".join(character if character.isalnum() or character in "-_" else "_" for character in name)
-        screenshot_path = os.path.join(SCREENSHOT_DIR, f"{safe_name}_{timestamp}.png")
+        screenshot_path = SCREENSHOT_DIR / f"{safe_name}_{timestamp}.png"
 
-        driver.save_screenshot(screenshot_path)
-        with open(screenshot_path, "rb") as screenshot:
-            encoded_image = base64.b64encode(screenshot.read()).decode("utf-8")
+        driver.save_screenshot(str(screenshot_path))
+        screenshot_bytes = screenshot_path.read_bytes()
+        allure.attach(screenshot_bytes, name=name, attachment_type=allure.attachment_type.PNG)
+        encoded_image = base64.b64encode(screenshot_bytes).decode("utf-8")
         extras.append(html_extras.image(encoded_image, name=name))
 
     return _attach
+
 

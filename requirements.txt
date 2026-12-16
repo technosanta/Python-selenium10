@@ -5,3 +5,6 @@ openpyxl
 pytest-html
 webdriver-manager
 pytest-xdist
+pytest-html-reporter
+allure-pytest
+mysql-connector-python
